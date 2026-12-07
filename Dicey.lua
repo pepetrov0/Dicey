@@ -4,6 +4,7 @@ local ITEM_PAT = "|c%x+|Hitem:[^|]+|h%[[^%]]+%]|h|r"
 local ROLL_PAT = (RANDOM_ROLL_RESULT:gsub("([%(%)%-])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)"))
 
 local _, ns = ...
+local NONE = {}
 local session -- { link, rolls = {name = roll}, list = {{name, roll, seq}}, hist = entry, endsAt, closed }
 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(msg) end
@@ -185,12 +186,13 @@ for i = 1, MAX_HISTORY do
     histRows[i] = b
 end
 
+-- runs every frame, so only touch the button when the displayed second changes
+local shownSecs
 local function Status()
-    if session and not session.closed then
-        rollBtn:SetText(format("Roll (%ds)", ceil(session.endsAt - GetTime())))
-    else
-        rollBtn:SetText("Roll")
-    end
+    local s = session and not session.closed and ceil(session.endsAt - GetTime())
+    if s == shownSecs then return end
+    shownSecs = s
+    rollBtn:SetText(s and format("Roll (%ds)", s) or "Roll")
 end
 
 local function Show(region, shown) if shown then region:Show() else region:Hide() end end -- no SetShown in 3.3.5
@@ -237,7 +239,7 @@ local function Refresh()
     Show(divider, histOpen); Show(histTitle, histOpen)
     f:SetHeight((histOpen and 340 + ns.hh or 242) - ns.dh)
     arrowBtn:SetText(histOpen and "X" or "V")
-    local h = DiceyDB and DiceyDB.history or {}
+    local h = DiceyDB and DiceyDB.history or NONE
     for i = 1, MAX_HISTORY do
         local e = h[i]
         histRows[i].entry = e
@@ -261,6 +263,8 @@ local function Say(text)
 end
 
 local seq = 0
+local function ByRank(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[3] < b[3] end -- ties: the earlier roll ranks higher
+local WARN_AT, SAID = { 10, 5 }, { [10] = "said10", [5] = "said5" } -- static, so OnUpdate allocates nothing
 
 local function StartSession(link, mine)
     local entry = { link = link, time = date("%H:%M") }
@@ -283,8 +287,7 @@ local function AddRoll(name, roll)
     session.rolls[name] = roll
     local list = session.list
     list[#list + 1] = { name, roll, seq }
-    -- ties: the earlier roll ranks higher
-    table.sort(list, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[3] < b[3] end)
+    table.sort(list, ByRank)
     session.hist.name, session.hist.roll = list[1][1], list[1][2]
     Refresh()
 end
@@ -328,9 +331,10 @@ f:SetScript("OnUpdate", function()
         local left = session.endsAt - GetTime()
         -- only the player who started the roll auto-announces, so the raid isn't spammed
         if session.mine then
-            for _, t in ipairs({ 10, 5 }) do
-                if left <= t and left > t - 1 and session["said" .. t] ~= true then
-                    session["said" .. t] = true
+            for i = 1, #WARN_AT do
+                local t = WARN_AT[i]
+                if left <= t and left > t - 1 and not session[SAID[t]] then
+                    session[SAID[t]] = true
                     Say(t .. " seconds left to roll on " .. session.link)
                 end
             end
