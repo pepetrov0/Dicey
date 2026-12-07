@@ -3,6 +3,7 @@ local ITEM_PAT = "|c%x+|Hitem:[^|]+|h%[[^%]]+%]|h|r"
 -- Build a locale-safe pattern from the client's "%s rolls %d (%d-%d)" string.
 local ROLL_PAT = (RANDOM_ROLL_RESULT:gsub("([%(%)%-])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)"))
 
+local _, ns = ...
 local session -- { link, rolls = {name = roll}, list = {{name, roll, seq}}, hist = entry, endsAt, closed }
 
 local function Print(msg) DEFAULT_CHAT_FRAME:AddMessage(msg) end
@@ -100,9 +101,18 @@ for _, p in ipairs({ { "Left", 256, 0, LEFT_W, tl, bl }, { "Left", 256, 100, 220
     t:SetPoint("TOPLEFT", p[5], "BOTTOMLEFT"); t:SetPoint("BOTTOMRIGHT", p[6], "TOPRIGHT")
 end
 
+ns.art = { f:GetRegions() } -- everything so far is Blizzard art; the ElvUI skin hides it
+
 -- the item icon sits in the portrait socket, as a character's face does
 local portrait = f:CreateTexture("DiceyFramePortrait", "BACKGROUND")
 portrait:SetSize(60, 60); portrait:SetPoint("TOPLEFT", 7, -5)
+
+-- round portrait normally; the ElvUI skin (ns.skinned) shows a plain square icon instead
+local function SetIcon(tex)
+    if ns.skinned then portrait:SetTexture(tex); portrait:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    else SetPortraitToTexture("DiceyFramePortrait", tex) end
+end
+ns.SetIcon = SetIcon
 
 local title = f:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 title:SetPoint("CENTER", f, "TOP", 0, -24); title:SetText("Dicey")
@@ -190,7 +200,7 @@ local function Refresh()
 
     if session then
         local tex = select(10, GetItemInfo(session.link))
-        SetPortraitToTexture("DiceyFramePortrait", tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+        SetIcon(tex or "Interface\\Icons\\INV_Misc_QuestionMark")
         itemText:SetText(session.link)
 
         local myRank
@@ -216,16 +226,16 @@ local function Refresh()
         if session.rolls[me] or session.closed then rollBtn:Disable() else rollBtn:Enable() end
     else
         itemText:SetText("No item yet")
-        SetPortraitToTexture("DiceyFramePortrait", "Interface\\Icons\\INV_Misc_QuestionMark")
+        SetIcon("Interface\\Icons\\INV_Misc_QuestionMark")
         for i = 1, MAX_ROWS do rows[i].rank:SetText(i); rows[i].name:SetText(""); rows[i].roll:SetText("") end
         rollBtn:Disable()
     end
 
     local starter = session and session.mine and not session.closed
     Show(endBtn, starter)
-    divider:SetPoint("TOPLEFT", 32, -226); histTitle:SetPoint("TOPLEFT", 32, -232)
+    divider:SetPoint("TOPLEFT", 32 + ns.dx, -226); histTitle:SetPoint("TOPLEFT", 32 + ns.dx, -232)
     Show(divider, histOpen); Show(histTitle, histOpen)
-    f:SetHeight(histOpen and 340 or 242)
+    f:SetHeight((histOpen and 340 + ns.hh or 242) - ns.dh)
     arrowBtn:SetText(histOpen and "X" or "V")
     local h = DiceyDB and DiceyDB.history or {}
     for i = 1, MAX_HISTORY do
@@ -236,6 +246,11 @@ local function Refresh()
     end
     Status()
 end
+
+ns.f, ns.portrait, ns.title, ns.close, ns.divider = f, portrait, title, close, divider
+ns.itemBtn, ns.itemText, ns.inset, ns.histTitle = itemBtn, itemText, inset, histTitle
+ns.dx, ns.dh, ns.hh, ns.histRows = 0, 0, 0, histRows -- hh: extra history height; skin margin trim: shift left, shrink height
+ns.buttons, ns.Refresh = { arrowBtn, rollBtn, endBtn }, Refresh
 
 arrowBtn:SetScript("OnClick", function() histOpen = not histOpen; Refresh() end)
 
