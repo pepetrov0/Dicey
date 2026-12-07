@@ -1,0 +1,6 @@
+## Interface: 30300
+## Title: Dicey
+## Notes: Roll window for item links posted by raid leader, assists or master looter.
+## SavedVariables: DiceyDB
+
+Dicey.lua
