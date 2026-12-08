@@ -277,7 +277,7 @@ local function StartSession(link, mine)
 end
 
 local function CloseSession()
-    session.closed = true
+    session.closed = GetTime()
     session.hideAt = not session.mine and GetTime() + 5 -- everyone but the starter loses the window 5s after the roll ends
     Refresh()
 end
@@ -319,7 +319,9 @@ f:SetScript("OnEvent", function(_, event, msg, sender)
         end
     elseif not IsAnnouncement(msg) then
         local link = msg:match(ITEM_PAT)
-        if link and IsAuthorized(sender) then StartSession(link, sender == UnitName("player")) end
+        -- the same link while its roll is open, or just after it ends, is the leader's end-of-roll announcement
+        local dup = link and session and session.link == link and (not session.closed or GetTime() - session.closed < 15)
+        if link and not dup and IsAuthorized(sender) then StartSession(link, sender == UnitName("player")) end
     end
 end)
 
