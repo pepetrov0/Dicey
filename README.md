@@ -34,3 +34,7 @@ The window opens by itself when an authorized player posts an item link. Press *
 ## Configuration
 
 There are no options. The roll length, row count and history size are constants at the top of `Dicey.lua`. History is stored in the `DiceyDB` saved variable.
+
+## License
+
+[MIT](LICENSE)
