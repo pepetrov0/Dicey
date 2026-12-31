@@ -60,6 +60,23 @@ local function ClassColor(name)
     return 0.6, 0.6, 0.6
 end
 
+-- 3.3.5 can leave children beneath their parent: take the leader's strata and level (one up
+-- if it is the parent) and restack them all. leader == frame restacks in place.
+local function Follow(frame, leader)
+    local function Place(f, strata, level)
+        local old, children, offsets = f:GetFrameLevel(), { f:GetChildren() }, {}
+        for i, child in ipairs(children) do -- read before moving anything
+            offsets[i] = child:GetFrameLevel() - old
+            -- backdrops (ElvUI's, or marked .below) belong underneath
+            if child ~= f.backdrop and not child.below then offsets[i] = math.max(offsets[i], 1) end
+        end
+        f:SetFrameStrata(strata)
+        f:SetFrameLevel(level)
+        for i, child in ipairs(children) do Place(child, strata, math.max(level + offsets[i], 0)) end
+    end
+    Place(frame, leader:GetFrameStrata(), leader:GetFrameLevel() + (frame:GetParent() == leader and 1 or 0))
+end
+
 ---------------------------------------------------------------------- UI
 local f = CreateFrame("Frame", "DiceyFrame", UIParent)
 f:SetSize(320, 242)
@@ -69,6 +86,8 @@ f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovin
 f:SetClampedToScreen(true); f:Hide()
 f:SetHitRectInsets(12, 15, 13, 12) -- the art has a transparent margin
 tinsert(UISpecialFrames, "DiceyFrame") -- Escape closes it
+f:SetToplevel(true)
+f:HookScript("OnShow", function(self) Follow(self, GroupLootFrame1) end)
 
 -- Character window art (opaque), nine-sliced because Blizzard ships it as one fixed-size frame.
 -- Slice coordinates follow the Rally addon's skin of the same art.
